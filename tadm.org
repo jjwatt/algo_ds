@@ -273,6 +273,8 @@ Suppose you seek to maintain the contents of a refrigerator so as to
 minimize food spoilage. What data structure should you use, and how
 should you use it?
 
+*** 3-7
+
 
 * Precalculus
 ** Chapter 9
