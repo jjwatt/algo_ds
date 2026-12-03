@@ -1,5 +1,5 @@
 /**
- * Circular-buffer Deque with O(1) amortized push/pop at both ends.
+ * Circular-buffer Deque with O(1) amortized push/pop and hysteresis-based resizing.
  * @template T
  */
 export class Deque {
@@ -7,6 +7,7 @@ export class Deque {
     #items;
     #head = 0;
     #size = 0;
+    #minCapacity;
 
     /**
      * @param {number} [initialCapacity=16]
@@ -15,11 +16,16 @@ export class Deque {
         if (!Number.isInteger(initialCapacity) || initialCapacity < 1) {
             throw new RangeError("initialCapacity must be a positive integer");
         }
+        this.#minCapacity = initialCapacity;
         this.#items = new Array(initialCapacity);
     }
 
     get size() {
         return this.#size;
+    }
+
+    get capacity() {
+        return this.#items.length;
     }
 
     get isEmpty() {
@@ -51,8 +57,10 @@ export class Deque {
         if (this.isEmpty) return undefined;
         const value = this.#items[this.#head];
         this.#items[this.#head] = undefined;
-        this.head = (this.#head + 1) % this.#items.length;
+        this.#head = (this.#head + 1) % this.#items.length;
         this.#size--;
+
+        this.#maybeShrink();
         return value;
     }
 
@@ -62,6 +70,8 @@ export class Deque {
         const tail = (this.#head + this.#size - 1) % this.#items.length;
         const value = this.#items[tail];
         this.#items[tail] = undefined;
+
+        this.#maybeShrink();
         this.#size--;
         return value;
     }
@@ -78,11 +88,36 @@ export class Deque {
         return this.#items[tail];
     }
 
+    /**
+     * Releases excess memory by copying live elements into a smaller ring buffer.
+     * Useful after a large one-time spike if you wan to reclaim memory immediately.
+     */
+    trimToSize() {
+        const targetCapacity = Math.max(this.#minCapacity, this.#size);
+        if (targetCapacity < this.#items.length) {
+            this.#resize(targetCapacity);
+        }
+    }
+
     *[Symbol.iterator]() {
         for (let i = 0; i < this.#size; i++) {
             yield/**  @type {T} */ (
                 this.#items[(this.#head + i) % this.#items.length]
             );
+        }
+    }
+
+    #maybeShrink() {
+        const currentCapacity = this.#items.length;
+        if (
+            currentCapacity > this.#minCapacity &&
+            this.#size <= Math.floor(currentCapacity / 4)
+        ) {
+            const nextCapacity = Math.max(
+                this.#minCapacity,
+                Math.floor(currentCapacity / 2),
+            );
+            this.#resize(nextCapacity);
         }
     }
 
