@@ -1,3 +1,4 @@
+import operator
 from array import array
 from collections.abc import Iterator
 
@@ -22,6 +23,24 @@ class IntDeque:
     @property
     def capacity(self) -> int:
         return len(self._items)
+
+    def _resolve_index(self, index: int) -> int:
+        """Normalize negative indices, validate bounds and return physical slot."""
+        # operator.index() accepts int and __index__ objects, raiding TypeError on slices/floats.
+        idx = operator.index(index)
+        if idx < 0:
+            idx += self._size
+        if not (0 <= idx < self._size):
+            raise IndexError("IntDeque index out of range.")
+        return (self._head + idx) % len(self._items)
+
+    def __getitem__(self, index: int) -> int:
+        """Return item at logical index in O(1) time (supports negative indexing)."""
+        return self._items[self._resolve_index(index)]
+
+    def __setitem__(self, index: int, value: int) -> None:
+        """Set item at logical index in O(1) time (supports negative indexing)."""
+        self._items[self._resolve_index(index)] = value
 
     def append(self, value: int) -> None:
         """Add an integer to the right side of the deque in amortized O(1) time."""
@@ -63,14 +82,13 @@ class IntDeque:
         """Return the rightmost integer without removing it."""
         if self._size == 0:
             raise IndexError("peek from an empty IntDeque")
-        tail = (self._head + self._size - 1) % len(self._items)
-        return self._items[tail]
+        return self[-1]
 
     def peekleft(self) -> int:
         """Return the leftmost integer without removing it."""
         if self._size == 0:
             raise IndexError("peekleft from an empty IntDeque")
-        return self._items[self._head]
+        return self[0]
 
     def __iter__(self) -> Iterator[int]:
         n = len(self._items)
