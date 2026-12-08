@@ -1,3 +1,4 @@
+from collections.abc import MutableSequence
 import pytest
 from mydeque import IntDeque
 
@@ -19,9 +20,9 @@ def test_empty_and_truthiness() -> None:
 
 def test_invalid_capacity() -> None:
     with pytest.raises(ValueError):
-        IntDeque(0)
+        IntDeque(initial_capacity=0)
     with pytest.raises(ValueError):
-        IntDeque(-4)
+        IntDeque(initial_capacity=-4)
 
 
 def test_wrap_around_and_resizing() -> None:
@@ -121,3 +122,63 @@ def test_drop_in_sliding_window_max() -> None:
             result.append(nums[dq[0]])
 
     assert result == [3, 3, 5, 5, 6, 7]
+
+
+def test_is_mutable_sequence() -> None:
+    dq = IntDeque([1, 2, 3])
+    assert isinstance(dq, MutableSequence)
+
+
+def test_reversed_contains_and_equality() -> None:
+    dq1 = IntDeque([10, 20, 30], initial_capacity=4)
+    dq1.appendleft(5)  # Wrapped logical order: [5, 10, 20, 30]
+
+    assert list(reversed(dq1)) == [30, 20, 10, 5]
+    assert 20 in dq1
+    assert 99 not in dq1
+    assert "20" not in dq1
+
+    dq2 = IntDeque([5, 10, 20, 30], initial_capacity=8)
+    assert dq1 == dq2
+    assert dq1 != IntDeque([5, 10, 20])
+    assert dq1 != [5, 10, 20, 30]
+
+
+def test_insert_and_delitem_both_halves() -> None:
+    dq = IntDeque([10, 20, 30, 40], initial_capacity=4)
+
+    # Insert near left half (triggers growth + left shift)
+    dq.insert(1, 15)
+    assert list(dq) == [10, 15, 20, 30, 40]
+
+    # Insert near right half (triggers right shift)
+    dq.insert(4, 35)
+    assert list(dq) == [10, 15, 20, 30, 35, 40]
+
+    # Clamped negative and out-of-bounds indices (matches list.insert)
+    dq.insert(-100, 5)
+    dq.insert(100, 50)
+    assert list(dq) == [5, 10, 15, 20, 30, 35, 40, 50]
+
+    # Delete from left half and right half
+    del dq[1]  # removes 10
+    del dq[-2]  # removes 40
+    assert list(dq) == [5, 15, 20, 30, 35, 50]
+
+
+def test_inherited_mutable_sequence_methods() -> None:
+    dq = IntDeque([3, 1, 2, 1])
+    assert dq.count(1) == 2
+    assert dq.index(2) == 2
+
+    dq.remove(1)
+    assert list(dq) == [3, 2, 1]
+
+    dq.reverse()
+    assert list(dq) == [1, 2, 3]
+
+    assert dq.pop(1) == 2
+    assert list(dq) == [1, 3]
+
+    dq.extend(dq)
+    assert list(dq) == [1, 3, 1, 3]
