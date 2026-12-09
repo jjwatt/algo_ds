@@ -279,6 +279,20 @@ singly linked-list as per the footnote from page 79, ideally to an
 actual implementation. Support the other operations as efficiently as
 possible.
 
+*** 3-8
+Tic-tac-toe is a game played on an nxn board (typically n=3) where two
+players take consecutive turns placing "O" and "X" marks onto the
+board cells. The game is won if n consecutive "O" or "X" marks are
+placed in a row, column or diagonal. Create a data structure with O(n)
+space that accepts a sequence of moves and reports in constant time
+whether the last move won the game.
+
+*** 3-9
+Write a function which, given a sequence of digits 2-9 and a
+dictionary of n words, reports all words described by this sequence
+when typed in on a standard telephone keypad. For the sequence 269 you
+should return any, box, boy and cow among other words.
+
 * Precalculus
 ** Chapter 9
 *** 27
