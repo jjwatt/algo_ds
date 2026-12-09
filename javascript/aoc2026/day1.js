@@ -35,7 +35,7 @@ function selectByFrequency(buckets, { k = 3, mostCommon = true } = {}) {
     const picked = [];
     const start = mostCommon ? buckets.length - 1 : 1;
     const step = mostCommon ? -1 : 1;
-    const hasMore = (freq) => (mostCommon ? freq >= 1 : freq < buckets.length);
+    const hasMore = (freq) => (mostCommon ? 1 <= freq : freq < buckets.length);
     for (let freq = start; hasMore(freq) && picked.length < k; freq += step) {
         for (const val of buckets[freq]) {
             picked.push(val);
@@ -45,15 +45,23 @@ function selectByFrequency(buckets, { k = 3, mostCommon = true } = {}) {
     return picked;
 }
 
-async function solve(filePath, options) {
+async function solve(filePath) {
     const { counts, maxFreq } = await streamFrequencyMap(filePath);
     const buckets = buildFrequencyBuckets(counts, maxFreq);
-    const selected = selectByFrequency(buckets, options);
-    return selected.reduce((acc, n) => acc * n, 1n);
+    const selected_part1 = selectByFrequency(buckets, {
+        k: 3,
+        mostCommon: true,
+    });
+    const selected_part2 = selectByFrequency(buckets, {
+        k: 3,
+        mostCommon: false,
+    });
+    const product = (values) => values.reduce((acc, n) => acc * n, 1n);
+    const part1 = product(selected_part1);
+    const part2 = product(selected_part2);
+    return { part1, part2 };
 }
 
-const part1 = await solve("./day1p1_input.txt", { k: 3, mostCommon: true });
-const part2 = await solve("./day1p1_input.txt", { k: 3, mostCommon: false });
-
-console.log("Part 1:", part1.toString());
-console.log("Part 2:", part2.toString());
+const { part1, part2 } = await solve("./day1p1_input.txt");
+console.log(`Part 1: ${part1.toString()}`);
+console.log(`Part 2: ${part2.toString()}`);
