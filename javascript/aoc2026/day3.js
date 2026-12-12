@@ -39,14 +39,49 @@ function getTreeColumnsInRow(grid, row) {
     return cols;
 }
 
-function isSquareFromTopEdge(grid, topRow, leftCol, rightCol) {}
-
-function countSquares(grid) {}
-
-const filePath = "./day3p1_sample_input.txt";
-const grid = await readGrid(filePath);
-console.log(grid);
-
-for (let i = 0; i < grid.length; i++) {
-    console.log(getTreeColumnsInRow(grid, i));
+function isSquareFromTopEdge(grid, topRow, leftCol, rightCol) {
+    if (!(leftCol < rightCol)) {
+        return false;
+    }
+    const side = rightCol - leftCol;
+    const bottomRow = topRow + side;
+    if (!hasTreeAt(grid, bottomRow, leftCol)) {
+        return false;
+    }
+    if (!hasTreeAt(grid, bottomRow, rightCol)) {
+        return false;
+    }
+    return true;
 }
+
+function countSquares(grid) {
+    let totalSquares = 0;
+    for (let row = 0; row < grid.length; row++) {
+        let cols = getTreeColumnsInRow(grid, row);
+        // console.log(`cols in row #${row}: ${cols}`);
+        if (cols.length < 2) {
+            continue;
+        }
+        for (let i = 0; i < cols.length - 1; i++) {
+            for (let j = i + 1; j < cols.length; j++) {
+                // console.log(`i: ${i}, j: ${j}`);
+                const isSquare = isSquareFromTopEdge(
+                    grid,
+                    row,
+                    cols[i],
+                    cols[j],
+                );
+                if (isSquare) {
+                    totalSquares++;
+                }
+            }
+        }
+    }
+    return totalSquares;
+}
+
+// const filePath = "./day3p1_sample_input.txt";
+const filePath = "./day3p1_input.txt";
+const grid = await readGrid(filePath);
+// console.log(grid);
+console.log(countSquares(grid));
