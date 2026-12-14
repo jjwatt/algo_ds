@@ -1,19 +1,11 @@
-import { open } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 
 async function readBarcodes(filePath) {
-    const file = await open(filePath);
-    const barcodes = [];
-
-    try {
-        for await (const line of file.readLines()) {
-            const trimmed = line.trim();
-            if (trimmed === "") continue;
-            barcodes.push(trimmed);
-        }
-    } finally {
-        await file.close();
-    }
-    return barcodes;
+    const content = await readFile(filePath, "utf8");
+    return content
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
 }
 
 function combineBarcodes(barcodes) {
@@ -21,20 +13,15 @@ function combineBarcodes(barcodes) {
 }
 
 function isSlotValid(barcode, slot, period) {
-    if (!(slot <= barcode.length)) {
-        return false;
-    }
+    if (barcode.length < slot) return false;
     let knownColor = null;
     for (let i = slot; i < barcode.length; i += period) {
-        if (barcode[i] === "?") {
-            continue;
-        }
+        const color = barcode[i];
+        if (color === "?") continue;
         if (knownColor === null) {
-            knownColor = barcode[i];
-        } else {
-            if (barcode[i] != knownColor) {
-                return false;
-            }
+            knownColor = color;
+        } else if (color !== knownColor) {
+            return false;
         }
     }
     return true;
@@ -51,45 +38,22 @@ function isValidPeriod(barcode, period) {
 }
 
 function findMinInstructions(barcode) {
-    for (let i = 1; i < barcode.length + 1; i++) {
-        const period = i;
+    for (let period = 1; period <= barcode.length; period++) {
         const isValid = isValidPeriod(barcode, period);
-        // console.log(
-        //     `barcode: ${barcode}, period: ${period}, valid: ${isValid}`,
-        // );
         if (isValid) {
             return period;
         }
     }
-    throw new Error("Didn't find valid period.");
+    throw new Error(`No valid period found for barcode: ${barcode}`);
 }
 
 function countTotalInstructions(barcodes) {
-    let instructionsCount = 0;
-    for (const barcode of barcodes) {
-        instructionsCount += findMinInstructions(barcode);
-    }
-    return instructionsCount;
+    return barcodes.reduce(
+        (total, barcode) => total + findMinInstructions(barcode),
+        0,
+    );
 }
 
-async function solvePart1(filePath) {
-    const barcodes = await readBarcodes(filePath);
-    // console.log(barcodes);
-    // console.log(isValidPeriod("rgbrgbrgb", 3));
-    // const minInstructions = findMinInstructions("bbr?y");
-    // console.log(`minInstructions: ${minInstructions}`);
-    const totalInstructions = countTotalInstructions(barcodes);
-    console.log(`totalInstructions: ${totalInstructions}`);
-}
-
-// await solvePart1("./day4p1_sample_input.txt");
-await solvePart1("./day4_input.txt");
-
-async function solvePart2(filePath) {
-    const barcodes = await readBarcodes(filePath);
-    const longBarcode = combineBarcodes(barcodes);
-    const instructionsCount = findMinInstructions(longBarcode);
-    console.log(`instructionsCount: ${instructionsCount}`);
-}
-
-await solvePart2("./day4_input.txt");
+const barcodes = await readBarcodes("./day4_input.txt");
+console.log("Part 1: ", countTotalInstructions(barcodes));
+console.log("Part 2: ", findMinInstructions(barcodes.join("")));
