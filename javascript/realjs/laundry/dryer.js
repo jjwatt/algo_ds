@@ -1,32 +1,42 @@
 const start = Date.now();
 const seconds = () => ((Date.now() - start) / 1000).toFixed(1);
 
+function debounce(callback, delay) {
+    let timer;
+    function debounced(...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => callback(...args), delay);
+    }
+    debounced.cancel = () => {
+        clearTimeout(timer);
+        timer = undefined;
+    };
+    return debounced;
+}
+
 function watchDryer(name) {
-    let debounceTimer;
     let nagTimer;
     let nagCount = 0;
     let isClosed = false;
 
+    const onSettle = debounce(() => {
+        isClosed = true;
+        console.log("Dryer door closed");
+
+        nagTimer = setInterval(() => {
+            nagCount++;
+            console.log(`${name}, collect your laundry (nag ${nagCount})`);
+        }, 1000);
+    }, 500);
+
     function ping() {
-        // Ignore stray pings once door has already settled.
         if (isClosed) return;
-
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            isClosed = true;
-            console.log("Dryer door closed");
-
-            nagTimer = setInterval(() => {
-                nagCount++;
-                console.log(`${name}, collect your laundry (nag ${nagCount})`);
-            }, 1000);
-        }, 500);
+        onSettle();
     }
 
     function open() {
-        clearTimeout(debounceTimer);
+        onSettle.cancel();
         clearInterval(nagTimer);
-        debounceTimer = undefined;
         nagTimer = undefined;
         nagCount = 0;
         isClosed = false;
