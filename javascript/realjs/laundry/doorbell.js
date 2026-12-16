@@ -3,32 +3,46 @@ const seconds = () => ((Date.now() - start) / 1000).toFixed(1);
 
 function throttle(callback, interval) {
     let lastRun = 0;
-    return (...args) => {
+    let timer;
+
+    function throttled(...args) {
         const now = Date.now();
-        if (interval <= now - lastRun) {
+        const remaining = interval - (now - lastRun);
+
+        if (remaining <= 0) {
+            // Cooldown finished: cancel any stale timer and fire immediately.
+            clearTimeout(timer);
+            timer = undefined;
             lastRun = now;
             callback(...args);
-        }
-    };
-}
-
-function watchDoorbell(location) {
-    // track cooldown state and chime count
-    let chimeCount = 0;
-    let lastChime = 0;
-    let interval = 1000;
-    function ring() {
-        // ring immediately if not in cooldown, otherwise ignore
-        const now = Date.now();
-        if (interval <= now - lastChime) {
-            lastChime = now;
-            chimeCount++;
-            console.log(`${location}: Ding-dong! (chime ${chimeCount})`);
+        } else if (!timer) {
+            // Inside cooldown: schedule one trailing call for when cooldown ends.
+            timer = setTimeout(() => {
+                lastRun = Date.now();
+                timer = undefined;
+                callback(...args);
+            }, remaining);
         }
     }
 
+    throttled.cancel = () => {
+        clearTimeout(timer);
+        timer = undefined;
+    };
+
+    return throttled;
+}
+
+function watchDoorbell(location) {
+    let chimeCount = 0;
+
+    const ring = throttle(() => {
+        chimeCount++;
+        console.log(`${location}: Ding-dong! (chime ${chimeCount})`);
+    }, 1000);
+
     function mute() {
-        // TODO (Bonus): cancel any pending trailing chime
+        ring.cancel();
     }
 
     return { ring, mute };
