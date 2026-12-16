@@ -4,16 +4,14 @@ const seconds = () => ((Date.now() - start) / 1000).toFixed(2);
 // Helper: Promise-based sleep
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function withTimeout(promise, timeoutMs) {
-    let timer;
-    const timeoutPromise = new Promise((_, reject) => {
-        timer = setTimeout(
-            () => reject(new Error("Request timed out")),
-            timeoutMs,
-        );
-    });
+async function withTimeout(fn, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+        controller.abort(new Error("Request timed out"));
+    }, timeoutMs);
+
     try {
-        return await Promise.race([promise, timeoutPromise]);
+        return await fn(controller.signal);
     } finally {
         clearTimeout(timer);
     }
@@ -21,56 +19,68 @@ async function withTimeout(promise, timeoutMs) {
 
 async function readWithRetry(
     fetchReading,
-    { maxAttempts = 4, timeoutMs = 500, baseDelayMs = 200, jitter = true } = {},
+    { maxAttempts = 4, timeoutMs = 500, baseDelayMs = 200 } = {},
 ) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        console.log(`${seconds()}s Attempt ${attempt} starting...`);
+        console.log(`${seconds()}s Attempt ${attempt} starting ...`);
+
         try {
-            return await withTimeout(fetchReading(), timeoutMs);
+            // Pass a wrapper that forwards the signal into fetchReading
+            return await withTimeout(
+                (signal) => fetchReading(signal),
+                timeoutMs,
+            );
         } catch (err) {
             console.log(
                 `${seconds()}s Attempt ${attempt} failed: ${err.message}`,
             );
 
-            // Final attempt: rethrow immediately with no trailing sleep.
             if (attempt === maxAttempts) {
                 throw err;
             }
 
-            // Exponential backoff: 200ms, 400ms, 800ms, ...
-            let delay = baseDelayMs * 2 ** (attempt - 1);
-
-            // Bonus: add 0-25% random jitter.
-            if (jitter) {
-                delay += Math.random() * delay * 0.25;
-            }
-            console.log(
-                `${seconds()}s Waiting ${Math.round(delay)}ms before retry...`,
-            );
+            const delay = baseDelayMs * 2 ** (attempt - 1);
             await sleep(delay);
         }
     }
 }
 
-// --- Mock flaky IoT sensor ---
+// Abort-aware mock IoT sensor
 let callCount = 0;
-function mockSensor() {
+function mockSensor(signal) {
     callCount++;
+
     if (callCount === 1) {
-        // Attempt 1: hangs forever (should trigger 500ms timeout)
-        return new Promise(() => {});
+        // Simulates a hung socket that respects AbortSignal
+        return new Promise((resolve, reject) => {
+            const onAbort = () => {
+                console.log(
+                    `${seconds()}s [Sensor] Aborted! Closing hung socket.`,
+                );
+                reject(signal.reason);
+            };
+            signal.addEventListener("abort", onAbort, { once: true });
+        });
     }
+
     if (callCount === 2) {
-        // Attempt 2: fails immediately
         return Promise.reject(new Error("ECONNRESET"));
     }
-    // Attempt 3: succeeds after 100ms
-    return new Promise((resolve) =>
-        setTimeout(() => resolve({ moisture: 42 }), 100),
-    );
+
+    return new Promise((resolve, reject) => {
+        const workTimer = setTimeout(() => {
+            signal.removeEventListener("abort", onAbort);
+            resolve({ moisture: 42 });
+        }, 100);
+
+        const onAbort = () => {
+            clearTimeout(workTimer);
+            reject(signal.reason);
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+    });
 }
 
-// --- Test run ---
 readWithRetry(mockSensor)
     .then((data) => console.log(`${seconds()}s Success:`, data))
     .catch((err) => console.error(`${seconds()}s Failed:`, err.message));
