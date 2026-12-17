@@ -66,11 +66,12 @@ function parseButton(token) {
     throw new Error(`Unknown button format: ${token}`);
 }
 
-function expandFrontier(frontier, buttons, visited) {
+function expandFrontier(frontier, buttons, visited, maxValue = Infinity) {
     const nextFrontier = new Set();
     for (const currentValue of frontier) {
         for (const button of buttons) {
             const nextValue = button.apply(currentValue);
+            if (nextValue > maxValue) continue;
             if (visited.has(nextValue)) continue;
             nextFrontier.add(nextValue);
         }
@@ -78,40 +79,41 @@ function expandFrontier(frontier, buttons, visited) {
     return nextFrontier;
 }
 
-function findReachableNumbers(buttons, maxPresses) {
+function findReachableNumbers(buttons, maxPresses, maxValue = Infinity) {
     const reachable = new Set([0]);
-    console.log(
-        // `reachable at start of findReachableNumbers: ${[...reachable]}`,
-    );
+    // console.log(
+    //     `reachable at start of findReachableNumbers: ${[...reachable]}`,
+    // );
     let frontier = new Set([0]);
-    for (let press = 0; press < maxPresses; press++) {
-        let nextFrontier = expandFrontier(frontier, buttons, reachable);
+    let press = 0;
+    while (0 < frontier.size && press < maxPresses) {
+        const nextFrontier = expandFrontier(
+            frontier,
+            buttons,
+            reachable,
+            maxValue,
+        );
         if (nextFrontier.size === 0) break;
         for (const value of nextFrontier) {
             reachable.add(value);
         }
         // console.log(`reachable after press #${press}: ${[...reachable]}`);
         frontier = nextFrontier;
+        press += 1;
     }
     return reachable;
 }
 
-const tokens = await readButtonTokens("./day5_sample_input.txt");
+const tokens = await readButtonTokens("./day5_input.txt");
 console.log(tokens);
-// console.log(parseButton("[bksp]"));
-// const multButton = parseButton("[*2]");
-// console.log(multButton.apply(2));
-// const divButton = parseButton("[/2]");
-// console.log(divButton.apply(4));
-// const replaceButton = parseButton("[2->4]");
-// console.log(replaceButton.apply(22));
-// const octalButton = parseButton("[oct]");
-// console.log(octalButton.apply(8));
-// console.log(parseButton("[0]").apply(9));
 
 const buttons = tokens.map(parseButton);
 const reachable = findReachableNumbers(buttons, 3);
 const total = [...reachable].reduce((p, c) => p + c);
 console.log(`Sum of Reachable Part 1: ${total}`);
+
+const reachablePart2 = findReachableNumbers(buttons, Infinity, 9999);
+const totalPart2 = [...reachablePart2].reduce((p, c) => p + c);
+console.log(`Sum of Reachable Part 2: ${totalPart2}`);
 
 throw new Error("69");
