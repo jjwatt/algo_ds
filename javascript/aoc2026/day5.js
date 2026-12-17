@@ -12,7 +12,15 @@ function parseButton(token) {
 
     const inner = token.slice(1, -1);
 
-    if (inner == "bksp") {
+    if (inner === "oct") {
+        return {
+            token,
+            type: "octal",
+            apply: (n) => Number(n.toString(8)),
+        };
+    }
+
+    if (inner === "bksp") {
         return {
             token,
             type: "bksp",
@@ -38,7 +46,36 @@ function parseButton(token) {
         };
     }
 
+    const parts = inner.split("->");
+    if (parts.length === 2) {
+        const [a, b] = parts;
+        return {
+            token,
+            type: "replace",
+            apply: (n) => Number(String(n).replaceAll(a, b)),
+        };
+    }
+
+    if (/^\d+$/.test(inner)) {
+        return {
+            token,
+            type: "append",
+            apply: (n) => Number(String(n) + inner),
+        };
+    }
     throw new Error(`Unknown button format: ${token}`);
+}
+
+function expandFrontier(frontier, buttons, visited) {
+    const nextFrontier = new Set();
+    for (const currentValue of frontier) {
+        for (const button of buttons) {
+            const nextValue = button.apply(currentValue);
+            if (visited.has(nextValue)) continue;
+            nextFrontier.add(nextValue);
+        }
+    }
+    return nextFrontier;
 }
 
 const tokens = await readButtonTokens("./day5_sample_input.txt");
@@ -48,5 +85,10 @@ const multButton = parseButton("[*2]");
 console.log(multButton.apply(2));
 const divButton = parseButton("[/2]");
 console.log(divButton.apply(4));
+const replaceButton = parseButton("[2->4]");
+console.log(replaceButton.apply(22));
+const octalButton = parseButton("[oct]");
+console.log(octalButton.apply(8));
+console.log(parseButton("[0]").apply(9));
 
 console.log(parseButton("()"));
