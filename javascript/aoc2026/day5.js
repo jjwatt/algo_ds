@@ -79,7 +79,10 @@ function expandFrontier(frontier, buttons, visited, maxValue = Infinity) {
     return nextFrontier;
 }
 
-function findReachableNumbers(buttons, maxPresses, maxValue = Infinity) {
+function findReachableNumbers(
+    buttons,
+    { maxPresses = Infinity, maxValue = Infinity } = {},
+) {
     const reachable = new Set([0]);
     // console.log(
     //     `reachable at start of findReachableNumbers: ${[...reachable]}`,
@@ -108,12 +111,13 @@ const tokens = await readButtonTokens("./day5_input.txt");
 console.log(tokens);
 
 const buttons = tokens.map(parseButton);
-const reachable = findReachableNumbers(buttons, 3);
+const reachable = findReachableNumbers(buttons, { maxPresses: 3 });
 const total = [...reachable].reduce((p, c) => p + c);
 console.log(`Sum of Reachable Part 1: ${total}`);
 
-const reachablePart2 = findReachableNumbers(buttons, Infinity, 9999);
+const reachablePart2 = findReachableNumbers(buttons, {
+    maxPresses: Infinity,
+    maxValue: 9999,
+});
 const totalPart2 = [...reachablePart2].reduce((p, c) => p + c);
 console.log(`Sum of Reachable Part 2: ${totalPart2}`);
-
-throw new Error("69");
