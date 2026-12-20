@@ -86,7 +86,10 @@ function mockFetchSensor(id, signal) {
         const onAbort = () => {
             clearTimeout(timer);
             done();
-            console.log(`${seconds()}s [${id}] Aborted in flight`);
+            console.log(
+                `${seconds()}s [${id}] Aborted (${signal.reason.name})`,
+            );
+            reject(signal.reason);
         };
         signal?.addEventListener("abort", onAbort, { once: true });
     });
@@ -140,3 +143,5 @@ async function test2() {
 
 await test1();
 await test2();
+
+throw new Error("stop");
